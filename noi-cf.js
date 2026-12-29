@@ -95,9 +95,14 @@
       { urls: 'stun:stun.cloudflare.com:3478' },
     ];
     let peer = null, conn = null, activeRoom = '', role = '', open = false, full = false, errMsg = '';
-    let status = 'ready', gen = 0, mine = {}, dirty = false, snap = null, wait = 0;
+    let status = 'ready', gen = 0, mine = {}, dirty = false, snap = null, wait = 0, retryN = 0, retryTimer = null, iceTimer = null, iceWatch = null;
     const others = new Map(), subs = {}, pf = new Set(), cf = new Set();
 
+    const clearTimers = () => {
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+      if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
+      if (iceWatch) { clearInterval(iceWatch); iceWatch = null; }
+    };
     const tell = () => {
       snap = null;
       if (wait) return;
@@ -126,33 +131,88 @@
 
     function teardownRoom() {
       gen++;
+      clearTimers();
       activeRoom = '';
       role = '';
       full = false;
+      retryN = 0;
       others.clear();
       if (conn) {
         try { conn.close(); } catch {}
         conn = null;
       }
       if (peer) {
-        try { peer.destroy(); } catch {}
+        try { peer.removeAllListeners?.(); peer.destroy(); } catch {}
         peer = null;
       }
       con(false);
       setStatus('ready', '');
     }
 
+    function watchIce(c, myGen) {
+      if (iceWatch) { clearInterval(iceWatch); iceWatch = null; }
+      if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
+      let hooked = false;
+      const hook = () => {
+        if (myGen !== gen || conn !== c) return true;
+        const pc = c.peerConnection;
+        if (!pc) return false;
+        if (hooked) return true;
+        hooked = true;
+        const onIce = () => {
+          if (myGen !== gen || conn !== c) return;
+          const st = pc.iceConnectionState;
+          if (st === 'checking') {
+            if (!c.open) setStatus('connecting', '');
+          } else if (st === 'failed') {
+            if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
+            setStatus('error', 'Mạng chặn kết nối P2P trực tiếp (NAT/4G). Thử đổi sang Wi-Fi khác hoặc gắn relay WebSocket.');
+          } else if (st === 'connected' || st === 'completed') {
+            if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
+          }
+        };
+        pc.addEventListener('iceconnectionstatechange', onIce);
+        onIce();
+        return true;
+      };
+      if (!hook()) {
+        let tries = 0;
+        iceWatch = setInterval(() => {
+          if (hook() || ++tries > 40) { clearInterval(iceWatch); iceWatch = null; }
+        }, 100);
+      }
+      // Nếu quá 14 giây vẫn chưa mở DataChannel (thường do symmetric NAT / 4G chặn STUN)
+      iceTimer = setTimeout(() => {
+        iceTimer = null;
+        if (myGen !== gen || conn !== c || c.open) return;
+        setStatus('error', 'Không bắt tay được WebRTC (thường do 4G/NAT chặt chặn P2P). Thử đổi Wi-Fi hoặc dùng relay WebSocket.');
+      }, 14000);
+    }
+
     function bindConn(c, myGen) {
+      // Chỉ chặn người thứ 3 nếu kênh cũ đang THỰC SỰ mở với người khác.
+      // Nếu kênh cũ bị treo/chưa mở (ví dụ bạn bè bấm lại link hoặc mở trong Zalo/Messenger) thì thay thế bằng kênh mới.
       if (conn && conn !== c) {
-        try { c.send({ full: true }); } catch {}
-        setTimeout(() => { try { c.close(); } catch {} }, 80);
-        return;
+        const samePeer = c.metadata?.peerId && conn.metadata?.peerId === c.metadata.peerId;
+        if (conn.open && !samePeer) {
+          try { c.send({ full: true }); } catch {}
+          setTimeout(() => { try { c.close(); } catch {} }, 80);
+          return;
+        }
+        try { conn.close(); } catch {}
+        others.clear();
+        con(false);
       }
       conn = c;
       let remoteId = c.metadata?.peerId || c.peer;
+      setStatus('connecting', '');
+      watchIce(c, myGen);
 
       const onReady = () => {
-        if (myGen !== gen) return;
+        if (myGen !== gen || conn !== c) return;
+        if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
+        if (iceWatch) { clearInterval(iceWatch); iceWatch = null; }
+        retryN = 0;
         con(true);
         setStatus('connected', '');
         sendObj({ id: ME, s: mine });
@@ -163,6 +223,7 @@
         if (myGen !== gen || !m || typeof m !== 'object') return;
         if (m.full) {
           full = true;
+          if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
           setStatus('full', 'Phòng này đã đủ 2 người.');
           return;
         }
@@ -183,6 +244,8 @@
       });
       const onDrop = () => {
         if (myGen !== gen || conn !== c) return;
+        if (iceTimer) { clearTimeout(iceTimer); iceTimer = null; }
+        if (iceWatch) { clearInterval(iceWatch); iceWatch = null; }
         conn = null;
         others.delete(remoteId);
         con(false);
@@ -193,25 +256,42 @@
       if (c.open) onReady();
     }
 
+    function connectGuest(p, code, myGen) {
+      if (myGen !== gen || !p || p.destroyed) return;
+      setStatus('joining', '');
+      const c = p.connect(prefix + code, {
+        reliable: true,
+        serialization: 'json',
+        metadata: { peerId: ME },
+      });
+      bindConn(c, myGen);
+    }
+
     function enterAsGuest(code, myGen) {
       if (myGen !== gen) return;
       role = 'guest';
+      retryN = 0;
       setStatus('joining', '');
-      const p = new window.Peer({ config: { iceServers }, debug: 0 });
+      const p = new window.Peer({ config: { iceServers, iceCandidatePoolSize: 2 }, debug: 0 });
       peer = p;
       p.on('open', () => {
         if (myGen !== gen) return;
-        const c = p.connect(prefix + code, {
-          reliable: true,
-          serialization: 'json',
-          metadata: { peerId: ME },
-        });
-        bindConn(c, myGen);
+        connectGuest(p, code, myGen);
       });
       p.on('error', err => {
         if (myGen !== gen) return;
         if (err?.type === 'peer-unavailable') {
-          setStatus('waiting', 'Không tìm thấy phòng hoặc chủ phòng đã thoát.');
+          if (retryN < 3) {
+            retryN++;
+            setStatus('joining', `Chưa thấy chủ phòng, đang thử lại (${retryN}/3)…`);
+            if (retryTimer) clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+              retryTimer = null;
+              if (myGen === gen && (!conn || !conn.open)) connectGuest(p, code, myGen);
+            }, 2500);
+          } else {
+            setStatus('error', 'Không tìm thấy phòng (chủ phòng đã thoát hoặc sai mã).');
+          }
         } else {
           setStatus('error', 'Không nối được P2P (' + (err?.type || 'lỗi mạng') + ').');
         }
@@ -233,7 +313,7 @@
       role = 'host';
       setStatus('creating', '');
 
-      const p = new window.Peer(prefix + code, { config: { iceServers }, debug: 0 });
+      const p = new window.Peer(prefix + code, { config: { iceServers, iceCandidatePoolSize: 2 }, debug: 0 });
       peer = p;
       p.on('open', () => {
         if (myGen !== gen) return;
@@ -246,9 +326,11 @@
       p.on('error', err => {
         if (myGen !== gen) return;
         if (err?.type === 'unavailable-id') {
-          try { p.destroy(); } catch {}
+          try { p.removeAllListeners?.(); p.destroy(); } catch {}
           peer = null;
-          enterAsGuest(code, myGen);
+          setTimeout(() => {
+            if (myGen === gen) enterAsGuest(code, myGen);
+          }, 150);
         } else {
           setStatus('error', 'Lỗi tín hiệu P2P (' + (err?.type || 'lỗi mạng') + ').');
         }

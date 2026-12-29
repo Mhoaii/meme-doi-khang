@@ -90,10 +90,12 @@ function waitUI(k) {
   const p2pMsg = {
     creating: 'Đang tạo phòng P2P…',
     waiting: 'Đang chờ chiến hữu vào phòng…',
-    joining: 'Đang kết nối tới chủ phòng…',
+    joining: 'Đang tìm chủ phòng…',
+    connecting: 'Đang bắt tay WebRTC…',
     connected: 'Đã nối P2P! Đang vào màn chọn meme…',
     closed: 'Mất kết nối tới chủ phòng.',
     full: 'Phòng này đã đủ 2 người rồi.',
+    error: 'Không kết nối được P2P.',
   };
   $('wT').textContent = no ? 'Chưa nối mạng được' : f && p2p ? 'Dùng mã phòng để solo' : f ? 'Đang tìm kèo' : 'Phòng riêng của bạn';
   $('wP').textContent = no ? 'Không nối được máy chủ. Check lại mạng rồi thử lại nha.' : f && p2p ? 'Bản Vercel đang chạy P2P trực tiếp giữa 2 máy (chưa gắn server sảnh). Bấm Tạo phòng riêng để gửi link/mã cho bạn bè nha.' : f ? 'Có ai tìm kèo là hệ thống đẩy hai bạn vào đấm nhau liền.' : 'Quăng link hoặc mã này cho bạn bè, bấm vô là vào thẳng phòng luôn.';
@@ -125,7 +127,7 @@ function netOut() { // gửi ngay sau khi tính khung, để phím vừa bấm �
 }
 
 /* ---------- Chọn meme và map ---------- */
-function home() { lob?.stop(); net = null; rb = null; fin = null; w = null; if (cfg.kind === 'net') cfg.kind = 'bot'; document.body.classList.remove('play'); try { if (/^#phong-/.test(location.hash)) location.hash = ''; } catch {} go('home'); netUI(); }
+function home() { lob?.stop(); net = null; rb = null; fin = null; w = null; if (cfg.kind === 'net') cfg.kind = 'bot'; document.body.classList.remove('play'); try { const u = new URL(location.href); let chg = false; if (/^#phong-/i.test(u.hash)) { u.hash = ''; chg = true; } if (u.searchParams.has('phong') || u.searchParams.has('room')) { u.searchParams.delete('phong'); u.searchParams.delete('room'); chg = true; } if (chg) history.replaceState(null, '', u.pathname + u.search + u.hash); } catch {} go('home'); netUI(); }
 function select() { act = cfg.kind === 'net' ? cfg.side : 0; go('select'); sharp(MAPS[cfg.m]); $('sPing').textContent = ''; fin = null; w = null; rb = null; $('end').hidden = true; if (cfg.kind !== 'net') { cfg.side = 0; cfg.c = cfg.c.map((v, i) => v < 0 ? 1 - cfg.c[1 - i] : v); cfg.names = cfg.kind === 'two' ? ['Người 1', 'Người 2'] : [nick(), cfg.kind === 'train' ? 'Bao cát' : cfg.kind === 'boss' ? 'Trùm đầu tiên' : 'Máy']; } if (boss) cfg.c[1] = boss.k0; boss = null; selUI(); }
 let act = 0; // bên đang chọn meme
 const tagOf = i => cfg.kind === 'net' ? (i === cfg.side ? 'Bạn' : 'Đối thủ') : cfg.kind === 'two' ? 'P' + (i + 1) : i ? (cfg.kind === 'train' ? 'Bao cát' : cfg.kind === 'boss' ? 'Trùm đầu' : 'Máy') : 'Bạn';
@@ -369,8 +371,17 @@ $('bFind').onclick = () => { wake(); wmode = 'find'; since = Date.now(); go('wai
 $('bRoom').onclick = $('wRoomGo').onclick = () => { wake(); joinRoom(hex()); };
 $('wX').onclick = home; $('wJoin').onsubmit = e => { e.preventDefault(); const k = $('inCode').value.trim().toLowerCase(); if (!/^[a-z0-9]{5}$/.test(k)) return toast('Mã phòng phải đủ 5 ký tự (chữ hoặc số) nha.'); $('inCode').value = ''; joinRoom(k); };
 const copy = f => async () => { const s = f(); try { await navigator.clipboard.writeText(s); toast('Đã copy: ' + s); } catch { toast(s); } };
-$('bCopy').onclick = copy(() => LINK + '#phong-' + $('code').textContent.toLowerCase()); $('bCopy2').onclick = copy(() => $('code').textContent);
-const hash = () => { const m = /^#phong-([a-z0-9]{5})$/.exec(location.hash); if (m && scr === 'home') joinRoom(m[1]); }; addEventListener('hashchange', hash);
+$('bCopy').onclick = copy(() => LINK + '?phong=' + $('code').textContent.toLowerCase()); $('bCopy2').onclick = copy(() => $('code').textContent);
+const readRoomFromUrl = () => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const qp = (q.get('phong') || q.get('room') || '').trim().toLowerCase();
+    if (/^[a-z0-9]{5}$/.test(qp)) return qp;
+  } catch {}
+  const m = /^#phong-([a-z0-9]{5})(?:[&?].*)?$/i.exec(location.hash);
+  return m ? m[1].toLowerCase() : '';
+};
+const hash = () => { const code = readRoomFromUrl(); if (code && (scr === 'home' || scr === 'wait')) joinRoom(code); }; addEventListener('hashchange', hash);
 $('again').onclick = () => { wake(); if (cfg.kind === 'net') { net = newSel(net.n + 1, { n:net.n, r:round, h:rb.packet() }); cfg.c[1 - cfg.side] = -1; select(); } else start(); }; $('swap').onclick = select; $('back').onclick = home; $('quit').onclick = () => cfg.kind === 'net' ? home() : select();
 const mt = () => { $('mute').textContent = muted ? 'Bật tiếng' : 'Tắt tiếng'; $('mute').setAttribute('aria-pressed', muted); }; mt(); $('mute').onclick = e => { wake(); muted = !muted; store.set('mute', muted); mt(); e.currentTarget.blur(); };
 
