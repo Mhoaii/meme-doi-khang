@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Meme đối kháng</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-s="home">
+<nav><a href="#vo-si">Dàn meme</a><a href="#map">Sàn đấu</a><a href="#cach-choi">Cách đánh</a><span></span></nav>
+<main>
+<section id="hero">
+  <h1>Meme<br>đối kháng</h1>
+  <img class="l" src="art/bia-xanh.webp" alt="Mặt Xanh tung cước"><img class="r" src="art/bia-do.webp" alt="Anh Đơ đá cao">
+  <div id="cta">
+    <button class="go" id="bFind">Tìm kèo online</button>
+    <button class="go" id="bBot">Solo với máy</button>
+    <div class="two"><button id="bRoom">Rủ bạn solo</button><button id="bBoss">Đánh boss</button><button id="bTrain">Tập combo</button></div>
+    <label id="me">Tên bạn <input id="nick" maxlength="14" autocomplete="off"></label>
+    <div id="stat">Đang nối mạng…</div>
+  </div>
+</section>
+<section id="vo-si"><div id="vs"></div></section>
+<section id="mapx"><div class="in" id="map"><h2>4 bãi chiến trường</h2></div><ul id="mapl"></ul></section>
+<section id="how"><div class="in" id="cach-choi"><div><h2>Cách đánh</h2><p>Đòn trước vừa trúng là bấm nối phím luôn để kéo combo. Đòn thường hủy sang chiêu riêng hoặc xả nộ được hết.</p><p>Đấm trúng, ăn hành hay đứng đỡ đều lên thanh nộ. Đầy cây thì xả tuyệt chiêu, nộ còn dư giữ nguyên qua hiệp sau.</p><p>Đi trái phải bằng A D, nhảy W, ngồi S. Chơi điện thoại thì có sẵn cần gạt với nút bấm.</p><p><button id="bTwo">2 người 1 bàn phím</button></p></div><table><tbody id="moves"></tbody></table></div></section>
+</main>
+<footer><div class="in"><p>Bản chơi thử cho vui. Các nhân vật lấy cảm hứng từ meme trên mạng, bản quyền thuộc về các tác giả gốc.</p><p>Chơi online vô thẳng luôn, khỏi cần đăng nhập.</p></div></footer>
+
+<section class="scr" id="wait"><div id="box">
+  <h2 id="wT"></h2><p id="wP"></p>
+  <div id="wRoom"><div id="code"></div></div>
+  <div class="row" id="wCopy"><button id="bCopy">Copy link mời</button><button id="bCopy2">Copy mã</button></div>
+  <div class="dots" id="wDots"><i></i><i></i><i></i><span id="wS"></span></div>
+  <form class="row" id="wJoin"><input id="inCode" maxlength="5" placeholder="Nhập mã phòng" aria-label="Mã phòng" autocomplete="off" autocapitalize="off"><button>Vào phòng</button></form>
+  <div class="row"><button id="wRoomGo" hidden>Tạo phòng riêng</button><button id="wBot">Đấm máy lúc chờ</button><button id="wX">Quay lại</button></div>
+</div></section>
+
+<section class="scr" id="select">
+  <header><button id="sX">Quay lại</button><h2>Chọn meme &amp; map</h2><i id="sPing"></i></header>
+  <div class="pl" id="p0"></div><div id="mid"><div id="ros" role="group" aria-label="Chọn meme"></div><div id="maps" role="group" aria-label="Chọn map"></div></div><div class="pl b" id="p1"></div>
+  <div id="bar"><select id="lv" aria-label="Độ khó"><option value="0">Máy gà</option><option value="1">Máy vừa</option><option value="2">Máy gắt</option></select><button class="go" id="sGo"></button></div>
+</section>
+
+<section class="scr" id="fight">
+  <div id="stage"><canvas id="c" aria-label="Sàn đấu"></canvas><div id="tools"><button id="quit">Thoát</button><button id="mute" aria-pressed="false">Tắt tiếng</button></div><div id="end" hidden><button id="again">Tái đấu</button><button id="swap">Đổi meme / map</button><button id="back">Về sảnh</button></div></div>
+  <div id="pad"><div id="stick" aria-label="Cần điều khiển"><div id="nub"></div></div><div id="btns"><button data-k="x" id="bX">Nộ</button><button data-k="p">Đấm</button><button data-k="k">Đá</button></div></div>
+</section>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="noi-cf.js"></script>
+<script src="sim.js"></script>
+<script src="mang.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
