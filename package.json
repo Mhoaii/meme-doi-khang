@@ -4,8 +4,8 @@
   "private": true,
   "description": "Local clone of Meme đối kháng (2D arcade meme fighting game)",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "check": "node --check server.js && node --check config.js && node --check noi-cf.js && node --check sim.js && node --check mang.js && node --check app.js"
+    "start": "node local/server.js",
+    "dev": "node local/server.js",
+    "check": "node --check local/server.js && node --check config.js && node --check noi-cf.js && node --check sim.js && node --check mang.js && node --check game.js"
   }
 }

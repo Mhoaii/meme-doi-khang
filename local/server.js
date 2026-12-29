@@ -7,7 +7,7 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
-const ROOT = __dirname;
+const ROOT = path.resolve(__dirname, '..');
 const MAX_PEERS_PER_ROOM = 100;
 
 const MIME = {
@@ -138,7 +138,7 @@ const server = http.createServer((req, res) => {
 
   const resolved = path.resolve(ROOT, '.' + reqPath);
   const rel = path.relative(ROOT, resolved);
-  if (rel.startsWith('..') || path.isAbsolute(rel) || rel.startsWith('docs') || rel === 'server.js') {
+  if (rel.startsWith('..') || path.isAbsolute(rel) || rel.startsWith('docs') || rel.startsWith('local') || rel.startsWith('relay')) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Not found');
     return;

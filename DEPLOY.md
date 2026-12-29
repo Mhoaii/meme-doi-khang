@@ -52,7 +52,7 @@ Sau đó push/redeploy lại Vercel là xong.
 ---
 
 ## Test chế độ P2P ngay trên máy local
-Chạy `node server.js`, rồi mở **2 tab trình duyệt** tới:
+Chạy `node local/server.js`, rồi mở **2 tab trình duyệt** tới:
 ```
 http://127.0.0.1:3000/?p2p=1
 ```
